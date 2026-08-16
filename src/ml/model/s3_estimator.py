@@ -1,68 +1,95 @@
+from pandas import DataFrame
+import sys
+
 from src.cloud_storage.aws_storage import SimpleStorageService
 from src.exception import CustomerException
 from src.ml.model.estimator import CustomerSegmentationModel
-import sys
-from pandas import DataFrame
-
 
 
 class CustomerClusterEstimator:
     """
-    This class is used to save and retrieve src model in s3 bucket and to do prediction
+    This class is used to save and retrieve model from the S3 bucket
+    and perform predictions.
     """
 
-    def __init__(self,bucket_name,model_path,):
+    def __init__(self, bucket_name, model_path):
         """
-        :param bucket_name: Name of your model bucket
-        :param model_path: Location of your model in bucket
+        Parameters:
+        ----------
+        bucket_name : str
+            Name of the S3 bucket.
+
+        model_path : str
+            S3 key (path) where the model is stored.
         """
         self.bucket_name = bucket_name
-        self.s3 = SimpleStorageService()
         self.model_path = model_path
-        self.loaded_model:CustomerSegmentationModel=None
+        self.s3 = SimpleStorageService()
+        self.loaded_model: CustomerSegmentationModel = None
 
-
-    def is_model_present(self,model_path):
+    def is_model_present(self, model_path):
+        """
+        Check whether the model exists in the S3 bucket.
+        """
         try:
-            return self.s3.s3_key_path_available(bucket_name=self.bucket_name, s3_key=model_path)
+            return self.s3.s3_key_path_available(
+                bucket_name=self.bucket_name,
+                s3_key=model_path
+            )
         except Exception as e:
-            print(e)
-            return False
+            raise CustomerException(e, sys) from e
 
-    def load_model(self,)->CustomerSegmentationModel:
+    def load_model(self) -> CustomerSegmentationModel:
         """
-        Load the model from the model_path
-        :return:
+        Load the model from S3.
         """
-
-        return self.s3.load_model(self.model_path,bucket_name=self.bucket_name)
-
-    def save_model(self,from_file,remove:bool=False)->None:
-        """
-        Save the model to the model_path
-        :param from_file: Your local system model path
-        :param remove: By default it is false that mean you will have your model locally available in your system folder
-        :return:
-        """
-        
         try:
-            self.s3.upload_file(from_file,
-                                to_filename=self.model_path,
-                                bucket_name=self.bucket_name,
-                                remove=remove
-                                )
+            return self.s3.load_model(
+                self.model_path,
+                bucket_name=self.bucket_name
+            )
         except Exception as e:
-            raise (e, sys)
+            raise CustomerException(e, sys) from e
 
-
-    def predict(self,dataframe:DataFrame):
+    def save_model(self, from_file, remove: bool = False) -> None:
         """
-        :param dataframe:
-        :return:
+        Upload the trained model to S3.
+
+        Parameters:
+        ----------
+        from_file : str
+            Local path of the trained model.
+
+        remove : bool
+            If True, remove the local model after uploading.
+        """
+        try:
+           self.s3.upload_file(
+        from_filename=from_file,
+        to_filename=self.model_path,
+        bucket_name=self.bucket_name,
+        remove=remove
+)
+        except Exception as e:
+            raise CustomerException(e, sys) from e
+
+    def predict(self, dataframe: DataFrame):
+        """
+        Predict customer cluster.
+
+        Parameters:
+        ----------
+        dataframe : pandas.DataFrame
+
+        Returns:
+        -------
+        Prediction result.
         """
         try:
             if self.loaded_model is None:
                 self.loaded_model = self.load_model()
+
             return self.loaded_model.predict(dataframe)
+
         except Exception as e:
-            raise CustomerException(e,sys)
+            raise CustomerException(e, sys) from e

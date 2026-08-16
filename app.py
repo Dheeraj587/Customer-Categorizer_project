@@ -1,5 +1,6 @@
 from fastapi import FastAPI, Request
 from typing import Optional
+import traceback
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import Response
 from uvicorn import run as app_run
@@ -84,6 +85,8 @@ class DataForm:
         self.Total_Promo = form.get('Total_Promo')
         self.NumWebVisitsMonth = form.get('NumWebVisitsMonth')
 
+
+
 @app.get("/train")
 async def trainRouteClient():
     try:
@@ -94,6 +97,7 @@ async def trainRouteClient():
         return Response("Training successful !!")
 
     except Exception as e:
+        traceback.print_exc()   # This will print the real error in the terminal
         return Response(f"Error Occurred! {e}")
 
 

@@ -77,33 +77,30 @@ class SimpleStorageService:
         except Exception as e:
             raise CustomerException(e, sys) from e
 
-    def get_file_object( self, filename: str, bucket_name: str) -> Union[List[object], object]:
-        """
-        Method Name :   get_file_object
-        Description :   This method gets the file object from bucket_name bucket based on filename
+    def get_file_object(self, filename: str, bucket_name: str):
+     logging.info("Entered the get_file_object method")
 
-        Output      :   list of objects or object is returned based on filename
-        On Failure  :   Write an exception log and then raise an exception
+     try:
+         bucket = self.get_bucket(bucket_name)
 
-        Version     :   1.2
-        Revisions   :   moved setup to cloud
-        """
-        logging.info("Entered the get_file_object method of S3Operations class")
+         file_objects = list(bucket.objects.filter(Prefix=filename))
 
-        try:
-            bucket = self.get_bucket(bucket_name)
+         if len(file_objects) == 0:
+            raise CustomerException(
+                f"No file found in bucket '{bucket_name}' with prefix '{filename}'",
+                sys
+            )
 
-            file_objects = [file_object for file_object in bucket.objects.filter(Prefix=filename)]
+         if len(file_objects) > 1:
+            logging.warning(
+                f"Multiple files found. Using: {file_objects[0].key}"
+            )
 
-            func = lambda x: x[0] if len(x) == 1 else x
+         logging.info("Exited the get_file_object method")
+         return file_objects[0]
 
-            file_objs = func(file_objects)
-            logging.info("Exited the get_file_object method of S3Operations class")
-
-            return file_objs
-
-        except Exception as e:
-            raise CustomerException(e, sys) from e
+     except Exception as e:
+        raise CustomerException(e, sys) from e
 
     def load_model(self, model_name: str, bucket_name: str, model_dir: str = None) -> object:
         """
